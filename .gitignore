@@ -59,10 +59,16 @@ credentials.json
 # nmc-met-io 配置（含 NSMC 账号密码）
 .nmcdev/
 
-# raw 原始材料层：含会话记录、研究流水与外部素材，可能带 API key 等凭据
-# —— 仅本地保留，不纳入版本控制。
+# raw 原始材料层：raw-archive / research-log / topics 等含会话记录、研究流水与外部素材，
+# 可能带 API key 等凭据 —— 仅本地保留，不纳入版本控制。
 # 提交前请跑：python meteo-power-analyst/skills/kb-capture/references/secret_scan.py
-raw/
+# 2026-12-22 用户决定：raw/surveys 调研笔记与 raw 层说明文件入库（已全量过敏感扫描，命中均为公开数据 md5/DOI）；
+# 其余 raw 子目录仍保持本地。
+raw/*
+!raw/surveys/
+!raw/README.md
+!raw/FRAMEWORK.md
+!raw/release-notes_v0.1.0.md
 
 # 已退役结构（内容已全部迁入 meteo-power-analyst/；根系锚定，防误建）
 /.knowledge/
