@@ -1,6 +1,6 @@
 # Vernier：Ai2 的 100 m 百米级地表气象降尺度模型调研（2026-12-09）
 
-> 触发：公众号"EarthAi" 2026-12-08《气象模型 Vernier 把 km 级数据细化到百米级》（转述 Ai2 12-08 开源发布）
+> 触发：公众号"EarthAi" 2026-12-08《气象模型 Vernier 把 km 级数据细化到百米级》（转述 Ai2 12-08 开源发布）；**2026-12-24 增量**：公众号"HyperAI超神经" 2026-12-11《只靠稀疏气象站数据，Vernier实现百米级地表天气预测，风速误差较 HRRR 降低 59%》给出正文级细节，并复核 arXiv 摘要与官方仓库 `docs/searchlight.md`
 > 性质：**开源 AI 降尺度/偏差订正模型**（HRRR 3 km → 100 m，含集合），代码 + 权重 + 训练数据全公开；HRRR 域含德州 ERCOT，与项目局地风/温度链路直接相关
 > 链路：公众号 → arXiv:2611.39922（摘要逐句核对）→ GitHub allenai/Vernier（API 核实 + README/LICENSE 读取）→ demo 与 HF 直连（本机 403/502，未实测）
 > 结论先行：**数字真实、开放度高（但许可为 Ai2 自定义）；"验证的量≠使用时的量"在本摘要中有直接原文证据；列为项目降尺度增强候选，未实测不进矩阵**
@@ -38,14 +38,41 @@
 
 ## 5. 不确定 / 待补
 
-- 论文正文（62 页）未读：训练站网构成（哪几类站网/多少站）、2026 留出方式细节、"全部业务模式对比"清单（含 WeatherNext 3 的口径）均在正文。
+- 论文正文（62 页）未读：训练站网构成（哪几类站网/多少站）、2026 留出方式细节、"全部业务模式对比"清单（含 WeatherNext 3 的口径）均在正文。**2026-12-24 补记**：§6 已据 HyperAI 详读补齐站网/留出/粗化定量与消融，但**仍属公众号转述，PDF 正文仍未逐页核对**。
 - demo 与 HF 未实测（本机 403/502）；HF 数据集体积未知（zarr 训练集可能不小）。
 - OlmoEarth Artifact License 条款未读（尤其商用与研究使用边界）。
 - "30 倍""贝丽尔个例""1000×1000 km"出自公众号/正文，未逐条核。
 
+## 6. 2026-12-24 增量：HyperAI 详读补齐的正文级细节
+
+> 证据等级：以下数字来自 HyperAI 公众号对 arXiv:2611.39922 正文的转述；**论文摘要（已核）与仓库 README / `docs/searchlight.md`（已核）与其中多项一致**，但 62 页 PDF 正文尚未逐页核对（下载超时），抽条前需回原文复核。
+
+**数据与划分（补齐 §5 原"训练站网构成/留出方式"缺口）**
+- HRRR：2017-01~2026-09、美国本土 48 州 + 加墨邻近、3 km、最长 48 h；除 10 m 风 / 2 m 温露外，还输入云量、地表温度、地面气压、土壤湿度作天气背景。
+- 地表：Copernicus GLO-30 高程 + 坡度坡向，OlmoEarth 年度卫星地表特征，统一到 100 m。
+- 站点：MADIS + HadISD 整点 ±30 min 聚合为逐小时，77,460 站中 **59,535 站**保留有效观测；站点周围截 14.4 km 图块 = **20,736 个 100 m 格，评估时平均仅约 4 格有有效观测**。
+- 划分：**50 km 见方空间块**划分训练/验证/测试站；主实验 2017–2025 站点训练、2026-01~09 另一批站点测试（地点 + 时段双留出）。
+
+**方法与训练纪律**
+- 物理先验：风在质量守恒约束下估算绕流/越流；温露按高程差 + 大气稳定度 + 谷地增湿调整；网络只学残差修正。
+- **风向误差用实测风速加权**（摘要/公众号未提）：若用预报风速加权，模型只要报低风速就能减轻风向惩罚——典型的指标 gaming 防线。
+- 频谱约束：抑制"卫星影像清晰田块边界被复制进风场"的无物理依据小尺度起伏，代价是风速误差略升。
+- Vernier-Prob：**64 成员**，半数为整块统一噪声调制、半数噪声随局地天气条件变化；从 Det 微调优于从头训两倍步数。
+
+**粗化不变性检验的正文级量化（§3 母纪律 A 新维度最强证据）**
+- 把 Vernier-Det 粗化到 500 m / 1 km / 2 km / 3 km 再插值回 100 m，在原站点时次评分：粗到 3 km 后风速 MAE 仅 **0.85 → 0.89 m/s**，但相距 0.1–3 km 站点对的"预报差 vs 实测差"相关系数 **0.47 → 0.14**，最近站点对下降最多。
+- 即："站点 MAE 几乎不变但结构消失"从摘要定性表述升级为**可引用的成对量化**；对项目的直接含义是 ERCOT ASOS/METAR 站点对相关性应作为局地风精细化产品的必配指标，不能只看站点 MAE。
+- 消融：去卫星地表特征风速 MAE **+0.18 m/s**（最大单项）；去物理先验或地表锚定解码器亦损邻近站点风速变化复现；业务比较中 HRRR 域内风速/温度误差最低、WeatherNext 3 露点略优，太平洋西北优于 UW-WRF/WOOF；**逐站统计订正后风速误差接近 Vernier-Prob，但站点对相关性仍低于 Vernier**（同一现象的第二组对照）。
+- Searchlight：两个约 100 km 山地案例中逐块拼接在交界处跳变，Searchlight 后连续；推理面积扩到训练图块 9 倍时站点评分变化很小、集合离散略缩小。
+- 极端阈值：集合在各阈值上概率评分更好，但均值仍**低估强风与高温、高估低温**（尾部系统性偏差，呼应项目"验证的量≠使用时的量"分布形状维度）。
+
+**官方仓库一手补充（2026-12-24 读 `docs/searchlight.md`）**
+- Searchlight 训练图块 14.4 km、每 token 只 attent 训练大小的移动视野，每次预报时效一次前向、无拼接；8 样本核对中 HRRR 入库与样本存档六个标量场逐位一致、风场差 ≤2×10⁻⁶ m/s；89 站风速 MAE：HRRR 2.53 / 验证路径 0.80 / Searchlight 0.81–0.83 m/s。Topanga 40 km（408×408 像素、8253 tokens）：180 核 CPU Det 2 min / 32 成员 16 min；单张 H100 Det 50 s / 32+32 成员 57 s，显存 3.4 / 5.7 GB。
+
 ## 引用素材
 
-- 公众号：EarthAi 2026-12-08（mp.weixin.qq.com/s/ztfPwhOsiw8U6GmsZJavEw）
-- 论文：arXiv:2611.39922（摘要已核，2026-11-29）
-- 仓库：github.com/allenai/Vernier（API 200；README/LICENSE 已读：OlmoEarth Artifact License；HF 徽标指向 allenai/vernier 与 allenai/vernier-training）
+- 公众号①：EarthAi 2026-12-08（mp.weixin.qq.com/s/ztfPwhOsiw8U6GmsZJavEw）
+- 公众号②（增量）：HyperAI超神经 2026-12-11《只靠稀疏气象站数据，Vernier实现百米级地表天气预测，风速误差较 HRRR 降低 59%》（作者田小幺；mp.weixin.qq.com/s/0jCwIlrlIKF3-HOaGtDT_g）
+- 论文：arXiv:2611.39922（摘要已核，2026-11-29；62 页 PDF 正文未逐页核）
+- 仓库：github.com/allenai/Vernier（API 200；README/LICENSE 已读：OlmoEarth Artifact License；`docs/searchlight.md` 已读；HF 徽标指向 allenai/vernier 与 allenai/vernier-training）
 - 交叉参照：`kb/methods/MTD-20261127-001.md`、`kb/methods/MTD-20261127-002.md`、`raw/surveys/method_knowledge_digest.md` §3.1、`raw/surveys/uhat_transfer_learning_urban_ta_survey.md`（同型"低误差≠有结构"）、`kb/pitfalls/PIT-20261003-004.md`（HRRR 通道）
