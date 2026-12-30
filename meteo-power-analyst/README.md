@@ -55,7 +55,7 @@ meteo-power-analyst/
 │   ├── negprice-chain/        负价概率与 D-1/D-3 预警
 │   ├── report-builder/        单文件 HTML 报告
 │   └── kb-capture/            知识沉淀与 lint
-└── kb/                     知识层（104 条）
+└── kb/                     知识层（108 条）
     ├── catalog.md              总目录（类型/领域/统计）
     ├── kb_lint.py              引用可达性 + 索引一致性检查（七项）
     ├── MIGRATION.md            旧 ID ↔ 新 ID 对照、成熟度冲突、路径改写记录
